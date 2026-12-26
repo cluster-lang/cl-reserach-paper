@@ -1,0 +1,16 @@
+[
+  {
+    "slug": "mohammad-zaid",
+    "name": "Mohammad Zaid",
+    "verified": "true",
+    "role": "Founder of Cluster-Lang",
+    "affiliation": "Full-Stack Software Engineer & System Designer",
+    "avatar": "/static/icons/icon-192x192.png",
+    "bio": "Founder of cluster-lang, full-stack software engineer, and system designer building dual-backend compilers (LLVM and native CLIL), zero-dependency systems tooling, GPU/VRAM compute kernels, and pure-Cluster web infrastructure.",
+    "expertise": "Compiler Design, LLVM & CLIL Code Generation, Systems Programming, GPU/VRAM Computing, Static Site Engines, Full-Stack Software Engineering, System Design",
+    "linkedin": "https://www.linkedin.com/in/mohammad-zaid-5021ab3b1/",
+    "x": "https://x.com/mohammad_zka",
+    "github": "https://github.com/zk-mohammad",
+    "email": "zk-mohammad@proton.me"
+  }
+]

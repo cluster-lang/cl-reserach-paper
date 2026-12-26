@@ -1,0 +1,16 @@
+# New-Era-Research Robots.txt
+User-agent: *
+Allow: /
+
+# Sitemap
+Sitemap: https://new-era-research.example.com/sitemap-index.xml
+
+# Disallow private/admin areas
+Disallow: /api/
+Disallow: /admin/
+Disallow: /draft/
+Disallow: /_astro/
+Disallow: /node_modules/
+
+# Crawl-delay for polite crawling
+Crawl-delay: 10

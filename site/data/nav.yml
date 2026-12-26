@@ -1,0 +1,10 @@
+- label: Home
+  url: /
+- label: Articles
+  url: /articles/
+- label: Categories
+  url: /categories/
+- label: Authors
+  url: /authors/
+- label: About
+  url: /about/

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/static/icons/favicon-48x48.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/static/icons/icon-96x96.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192x192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="/static/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="/static/manifest.webmanifest" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="generator" content="Cluster-SSG v2.0 (Pure Cluster)" />
+  <title>{{ title }} | {{ site_name }}</title>
+  <meta name="description" content="{{ description }}" />
+  <link rel="alternate" type="application/rss+xml" title="{{ site_name }} RSS Feed" href="/feed.xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="font-sans antialiased bg-background text-text flex flex-col min-h-screen">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:bg-primary-600 focus:text-white focus:px-4 focus:py-2 focus:rounded-md focus:text-sm">
+    Skip to main content
+  </a>
+  {% include "navbar" %}
+  <main id="main-content" class="pt-16 lg:pt-20 flex-1">
+    <header class="page-header">
+      <div class="container mx-auto px-4 sm:px-6 py-10 lg:py-12">
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Home</a>
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
+          <span aria-current="page">Authors</span>
+        </nav>
+        <h1 class="font-serif text-3xl lg:text-4xl font-bold text-text mb-2">Verified Authors</h1>
+        <p class="text-text-secondary">Registered researchers contributing peer-reviewed work to {{ site_name }}.</p>
+      </div>
+    </header>
+
+    <div class="container mx-auto px-4 sm:px-6 py-10 lg:py-12">
+      <div class="max-w-4xl space-y-6">
+        {% for author in site.data.authors %}
+        <article class="card p-6 sm:p-8 bg-white dark:bg-surface-800">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-5 mb-6">
+            <img src="{{ author.avatar }}" alt="{{ author.name }}" width="80" height="80" class="w-20 h-20 rounded-full object-cover bg-white p-1 border border-border flex-shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2.5 mb-1">
+                <h2 class="font-serif text-2xl font-bold text-text leading-tight">{{ author.name }}</h2>
+                <span class="badge bg-primary-600 text-white">Verified Author</span>
+              </div>
+              <p class="text-sm font-medium text-primary-600 dark:text-primary-400">{{ author.role }} &middot; {{ author.affiliation }}</p>
+
+              <div class="flex flex-wrap items-center gap-2.5 mt-4">
+                {% if author.linkedin %}
+                <a href="{{ author.linkedin }}" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn profile" title="LinkedIn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-surface-50 dark:bg-surface-900 text-xs font-medium text-text hover:border-primary-400 hover:text-primary-600 transition-colors">
+                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+                  </svg>
+                  LinkedIn
+                </a>
+                {% endif %}
+                {% if author.x %}
+                <a href="{{ author.x }}" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter) profile" title="X (Twitter)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-surface-50 dark:bg-surface-900 text-xs font-medium text-text hover:border-primary-400 hover:text-primary-600 transition-colors">
+                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                  </svg>
+                  X
+                </a>
+                {% endif %}
+                {% if author.github %}
+                <a href="{{ author.github }}" target="_blank" rel="noopener noreferrer" aria-label="GitHub profile" title="GitHub" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-surface-50 dark:bg-surface-900 text-xs font-medium text-text hover:border-primary-400 hover:text-primary-600 transition-colors">
+                  <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+                  </svg>
+                  GitHub
+                </a>
+                {% endif %}
+                {% if author.email %}
+                <a href="mailto:{{ author.email }}" aria-label="Email author" title="Email" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-surface-50 dark:bg-surface-900 text-xs font-medium text-text hover:border-primary-400 hover:text-primary-600 transition-colors">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                  </svg>
+                  Email
+                </a>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <p class="text-base text-text-secondary leading-relaxed mb-5">{{ author.bio }}</p>
+
+          <div class="pt-4 border-t border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-sm">
+            <div class="text-text-secondary">
+              <strong class="text-text">Research &amp; Engineering Areas:</strong> {{ author.expertise }}
+            </div>
+            <a href="/articles/" class="link font-medium whitespace-nowrap">View Published Papers &rarr;</a>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+  </main>
+  {% include "footer" %}
+  <script src="/static/app.js"></script>
+</body>
+</html>

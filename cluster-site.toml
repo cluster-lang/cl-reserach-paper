@@ -1,0 +1,11 @@
+[site]
+site_name = "New-Era-Research"
+site_tagline = "Open Access Research Journal"
+base_url = "http://localhost:8080"
+permalink = "/articles/:slug/index.html"
+paginate = 9
+minify = false
+hash_assets = false
+view_transitions = true
+binary_wire = false
+threads = 4

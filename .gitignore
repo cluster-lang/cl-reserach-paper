@@ -1,0 +1,17 @@
+# Build & SSG outputs
+dist/
+_site/
+.ssg_cache/
+.cl_cache/
+
+# Runtime / user submissions
+submissions/
+
+# Compiled binaries (rebuild with: cl build server/main.cl --llvm -O3 -o bin/research-server)
+bin/research-server
+
+# System & temporary files
+*.tmp
+*.log
+.DS_Store
+.vscode/

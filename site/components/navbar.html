@@ -1,0 +1,70 @@
+<header class="fixed top-0 left-0 right-0 z-50 transition-colors duration-200 bg-white/95 dark:bg-surface-900/95 backdrop-blur border-b border-border">
+  <nav class="container mx-auto px-4 sm:px-6" aria-label="Main navigation">
+    <div class="flex items-center justify-between h-16 lg:h-20">
+      <div class="flex items-center gap-6 lg:gap-8 min-w-0">
+        <a href="/" class="flex items-center gap-2.5 flex-shrink-0 min-w-0" aria-label="New-Era-Research home">
+          <img src="/static/logo.png" alt="{{ site_name }} logo" width="32" height="32" class="w-8 h-8 rounded-lg bg-white p-0.5 object-contain border border-border flex-shrink-0" />
+          <span class="font-serif text-base sm:text-lg lg:text-xl font-bold tracking-tight text-surface-900 dark:text-surface-50 truncate">
+            {{ site_name }}
+          </span>
+        </a>
+
+        <div class="hidden lg:flex items-center gap-0.5">
+          {% for item in site.data.nav %}
+          <a href="{{ item.url }}" class="px-3 py-2 rounded-md text-sm font-medium text-surface-600 dark:text-surface-300 hover:text-surface-900 dark:hover:text-surface-50 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
+            {{ item.label }}
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+        <div class="hidden lg:flex items-center gap-2">
+          <a href="/search/" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium text-surface-600 dark:text-surface-300 hover:text-surface-900 dark:hover:text-surface-50 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors" aria-label="Search articles">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            Search
+          </a>
+          <a href="/submit/" class="btn btn-primary whitespace-nowrap">
+            Submit Research
+          </a>
+        </div>
+
+        <button id="theme-toggle" type="button" class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 rounded-md text-surface-500 dark:text-surface-400 hover:text-surface-900 dark:hover:text-surface-50 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors" aria-label="Toggle dark mode" aria-pressed="false">
+          <svg class="w-5 h-5 dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+          <svg class="hidden w-5 h-5 dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+        </button>
+
+        <button id="mobile-menu-toggle" type="button" class="lg:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 rounded-md text-surface-500 dark:text-surface-400 hover:text-surface-900 dark:hover:text-surface-50 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobile-menu">
+          <svg data-menu-open class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+          <svg data-menu-close class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobile-menu" class="hidden lg:hidden pb-5 border-t border-border pt-3 space-y-1 max-h-[80vh] overflow-y-auto">
+      {% for item in site.data.nav %}
+      <a href="{{ item.url }}" class="block px-4 py-3 rounded-md text-base font-medium text-surface-600 dark:text-surface-300 hover:text-surface-900 dark:hover:text-surface-50 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
+        {{ item.label }}
+      </a>
+      {% endfor %}
+      <div class="pt-3 mt-2 border-t border-border flex flex-col gap-2">
+        <a href="/search/" class="inline-flex items-center justify-center rounded-md font-medium border border-border bg-white dark:bg-surface-800 text-text px-4 py-3 text-sm">
+          Search Articles
+        </a>
+        <a href="/submit/" class="inline-flex items-center justify-center rounded-md font-medium bg-primary-600 text-white hover:bg-primary-700 px-4 py-3 text-sm">
+          Submit Research
+        </a>
+      </div>
+    </div>
+  </nav>
+</header>
