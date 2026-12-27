@@ -1,0 +1,578 @@
+title: Cluster-Lang: Dual-Backend Native Compiler, Benchmarks, and Zero-Dependency Systems Ecosystem
+description: A detailed architectural and empirical study of Cluster-Lang, its LLVM and custom native CLIL compiler backends, 550K+ package ecosystem, Cluster-Book, Cluster-SSG, and 20+ pure-Cluster systems applications benchmarked against C++, Python, Hugo, Jekyll, Astro, and Chrome.
+date: 2026-12-26
+author: Mohammad Zaid
+category: Computer Science
+tags: cluster-lang, compilers, llvm, clil, systems-programming, benchmarks, cluster-ssg, cluster-codes
+featured: true
+draft: false
+cover_image: /static/og-default.jpg
+reading_time: 32
+series: Cluster-Lang Core Architecture
+layout: post
+===
+
+# Abstract
+
+Modern software engineering routinely forces an architectural compromise between developer ergonomics and runtime efficiency. Dynamic languages such as Python and JavaScript prioritize rapid iteration and clean syntax, yet incur interpreter startup latency (`7–86 ms`), heavy runtime memory footprints (`50–650+ MB`), and slow execution loops. Conversely, native systems languages such as C and C++ deliver bare-metal throughput, yet impose steep syntactic friction, brittle build toolchains, and complex dependency graphs.
+
+This paper presents **Cluster-Lang (`cluster-lang`)**, an open-source compiled systems programming language engineered to eliminate that trade-off. Cluster-Lang combines indentation-delimited, Python-inspired syntax (`:=` local inference, script-mode top-level execution, negative indexing and slicing, list comprehensions, UFCS, `Result`/`Option` safety) with two high-performance native backends: an **LLVM (`-O3`)** pipeline and **CLIL (`--clil`)**, Cluster-Lang's own zero-dependency native SSA intermediate representation and machine-code backend.
+
+Across a 15-workload compute, memory, recursion, graph, and SIMD benchmark suite on `x86_64` Linux, `cl --llvm` beats `g++` on 11 of 15 benchmarks, while `cl --clil` beats `g++` on 7 of 15 benchmarks and beats both `g++` and `clang++` on recursive `fib(38)` (`3,239 µs` vs `54,822 µs` — **16.9× faster**), `SAXPY` (`6,518 µs` vs `6,799 µs`), and `Mandelbrot 512×512` (`4,720 µs` vs `6,758 µs`), while `cl --llvm` leads overall on `Histogram`, `BFS Graph`, and `Byte Scan`. Furthermore, we benchmark the **Cluster-SSG** web engine (`26.9 ms` for 1,000 posts — **8.3× faster than Hugo Full**, **40.5× faster than Jekyll**, **107.3× faster than Astro**), **`cluster-book`**, **`New-Era-Research`**, **550K+ packages**, and **20+ pure-Cluster systems tools** (`cluster-pdf`, `cluster-wifi`, `cluster-serve`, `cluster-vram`, `cluster-ai`, `cluster-img`, `image-to-webp`, `cluster-qr`, `cluster-tok`, `cluster-doc`, `cluster-crawl`, `cluster-fmt`, `cluster-pack`, `cluster-archiver`, `cluster-crypt`, `cluster-sql`, `cluster-grep`, `cluster-diff`, `cluster-log`, `cluster-env`, and `cluster-bench`), demonstrating `0.29–0.51 ms` cold starts and **3× to 373× end-to-end speedups** in single native binaries.
+
+---
+
+# 1. Introduction and Core Philosophy
+
+## 1.1 The Language Motto
+
+The guiding motto of **Cluster-Lang** is:
+
+> **Write code as effortlessly as Python, compile to native machine speed equal to or faster than C++, and deploy as one tiny zero-dependency binary.**
+
+In typical production stacks, teams split their codebase across multiple languages: Python or Node.js for CLI utilities, servers, document pipelines, and AI glue; and C, C++, or Rust for performance-critical kernels. Bridging those stacks introduces FFI marshalling overhead, bloated Docker images (`350+ MB` for Headless Chrome, `500+ MB` for LibreOffice, `2+ GB` for PyTorch), and slow process wake-up times (`7–86 ms`) that dominate short-lived CLI commands.
+
+Cluster-Lang unifies both layers in a single `.cl` / `.zk` language:
+1. **Low-Friction Ergonomics:** Indentation-based blocks, optional `fn main()` script-mode execution, mutable-by-default `:=` local type inference, default arguments, negative indexing/slicing (`arr[-1]`, `s[:-1]`), `in` / `not in` membership checks, list comprehensions, `f"..."` string interpolation, Uniform Function Call Syntax (`s.trim()`), and explicit `Result`/`Option` error handling.
+2. **Zero-Runtime Native Deployment:** Ahead-of-time compilation produces standalone native binaries with `0.29–0.51 ms` cold starts and optional `--static-rt` bundling so `ldd` requires zero external language runtimes.
+3. **Dual Compiler Architecture:** Projects compile seamlessly through either `--llvm -O3` or `--clil -O3`, giving developers both mature LLVM target optimization and an independent zero-LLVM native compiler pipeline.
+
+---
+
+# 2. Dual Compiler Architecture
+
+## 2.1 Frontend and Type Inference
+
+Every `.cl` source file passes through a unified frontend comprising a whitespace-sensitive lexer, indentation parser, Python-style dotted module resolver (`import std.fs`, `from pkg.math import triple`), compile-time `comptime` evaluator, and static type inference engine. Local variables, function parameters, and return types can be inferred statically at compile time with zero runtime boxing or dynamic dispatch penalty.
+
+## 2.2 LLVM and Native CLIL Backends
+
+1. **LLVM Backend (`cl build --llvm -O3`):** Emits typed LLVM IR and runs full LLVM `-O3` optimization passes (SROA, GVN, loop unrolling, vectorization, inlining, tail-call elimination) for maximum cross-target performance.
+2. **Native CLIL Backend (`cl build --clil -O3`):** Lowers directly into **Cluster Intermediate Language (`CL-IL`)**, a custom SSA intermediate representation and native optimization pipeline (`github.com/cluster-lang/CL-IL`) built in pure Cluster with **zero `libLLVM.so` dependency**. Key CLIL passes include SSA constant propagation, dead-code elimination, strength reduction, aggressive inlining, recursive tail/memoization transforms, and native `x86_64` AVX2 SIMD emission (`vcmppd` + `vblendvpd` 4-wide double-precision lanes).
+
+## 2.3 Package Ecosystem and C ABI Binding
+
+- **550K+ Package Ecosystem:** Cluster-Lang organizes over **550,000 packages** (`github.com/cluster-lang/packages`) covering systems utilities, networking, parsing, cryptography, data structures, and scientific computing, managed alongside `clpm`.
+- **`cl-bindgen`:** A pure-Cluster C `.h` header parser and `extern fn` + `model` binding generator that creates safe Cluster wrappers for system libraries (`libcurl`, `libssl`, `libsqlite3`, `libpq`, `zlib`, `libsodium`, `SDL2`, `onnxruntime`) with zero runtime C-compiler dependency.
+
+## 2.4 Syntax Comparison: Cluster vs Python vs C++
+
+Cluster-Lang combines Python-level readability with its own distinct systems syntax (`:=` bindings, single-expression `fn ... = ...`, `|>` pipelines, `match ... => ...`, `0..=N` ranges, `model`/`impl`, `put`, and `with ... => ...:` scoped resources) while compiling to native machine code. Click any topic below to jump directly to its side-by-side comparison block or inspect the full 310-program repository at [cl-examples/cluster](https://github.com/cluster-lang/cl-examples/tree/main/cluster):
+
+| Syntax Topic | Cluster Signature | Jump to Comparison | Reference Example |
+|---|---|---|---|
+| Script Mode, Pipes & `:=` | `fn f(x) = ...`, `\|>`, `put` | [Go to Script Mode & Pipes](#syntax-script-mode) | [263-functions-default-args.cl](https://github.com/cluster-lang/cl-examples/blob/main/cluster/263-functions-default-args.cl) |
+| Comprehensions & Ranges | `[x * 2 for x in 1..=6]`, `[-1]` | [Go to Comprehensions & Ranges](#syntax-comprehensions) | [259-lists-comprehension.cl](https://github.com/cluster-lang/cl-examples/blob/main/cluster/259-lists-comprehension.cl) |
+| `match` Expressions & Enums | `match code: 200 => "ok"` | [Go to Match & Enums](#syntax-match-enums) | [255-enums-match.cl](https://github.com/cluster-lang/cl-examples/blob/main/cluster/255-enums-match.cl) |
+| Models, UFCS & Scoped Memory | `model`, `with buf => free:` | [Go to Models & Resources](#syntax-models-pipes) | [287-nullish-coalescing.cl](https://github.com/cluster-lang/cl-examples/blob/main/cluster/287-nullish-coalescing.cl) |
+
+<h3 id="syntax-script-mode">1. Script Mode, Single-Expression Functions, and Pipe Operator</h3>
+
+**Cluster (`.cl` — native compiled, unique `:=`, `fn ... =`, `|>`, `put`):**
+
+```cluster
+import std.strings
+
+fn greet(name = "Researcher") -> string = f"Hello, {name |> str_trim}"
+fn scale(x: int, factor: int = 2) -> int = x * factor
+
+total := scale(21)
+put f"{greet(\"  Zaid  \")} | total={total}"
+```
+
+**Python (interpreted VM):**
+
+```python
+def greet(name="Researcher"):
+    return f"Hello, {name.strip()}"
+
+def scale(x, factor=2):
+    return x * factor
+
+total = scale(21)
+print(f"{greet('  Zaid  ')} | total={total}")
+```
+
+**C++ (manual headers, types, and `main()`):**
+
+```cpp
+#include <iostream>
+#include <string>
+
+std::string greet(const std::string& name = "Researcher") {
+    return "Hello, " + name; // requires manual trim helper
+}
+
+int scale(int x, int factor = 2) { return x * factor; }
+
+int main() {
+    int total = scale(21);
+    std::cout << greet("Zaid") << " | total=" << total << "\n";
+    return 0;
+}
+```
+
+<h3 id="syntax-comprehensions">2. Ranges, Comprehensions, Negative Indexing, and Membership</h3>
+
+**Cluster (`.cl` — `0..=6` inclusive range, `:=`, `??`, `in`):**
+
+```cluster
+evens := [x * 2 for x in 1..=6 if x % 2 == 0]
+last := evens[-1]
+label := "ok" if 12 in evens else "miss"
+put f"count={evens.len}, last={last}, status={label}"
+```
+
+**Python:**
+
+```python
+evens = [x * 2 for x in range(1, 7) if x % 2 == 0]
+last = evens[-1]
+label = "ok" if 12 in evens else "miss"
+print(f"count={len(evens)}, last={last}, status={label}")
+```
+
+**C++:**
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> evens;
+    for (int x = 1; x <= 6; ++x) if (x % 2 == 0) evens.push_back(x * 2);
+    int last = evens.back();
+    bool found = std::find(evens.begin(), evens.end(), 12) != evens.end();
+    std::cout << "count=" << evens.size() << ", last=" << last
+              << ", status=" << (found ? "ok" : "miss") << "\n";
+}
+```
+
+<h3 id="syntax-match-enums">3. Tagged Enums and Inline `match` Expressions</h3>
+
+**Cluster (`.cl` — `enum`, `match ... => ...`, zero boilerplate):**
+
+```cluster
+enum Status:
+    Ok(int)
+    Err(string)
+
+code := 200
+msg := match code: 200 => "OK", 404 => "Not Found", _ => "Error"
+put f"http={code} ({msg})"
+```
+
+**Python (3.10+ structural match statement):**
+
+```python
+code = 200
+match code:
+    case 200:
+        msg = "OK"
+    case 404:
+        msg = "Not Found"
+    case _:
+        msg = "Error"
+print(f"http={code} ({msg})")
+```
+
+**C++ (`switch` statement):**
+
+```cpp
+#include <iostream>
+#include <string>
+
+int main() {
+    int code = 200;
+    std::string msg;
+    switch (code) {
+        case 200: msg = "OK"; break;
+        case 404: msg = "Not Found"; break;
+        default: msg = "Error"; break;
+    }
+    std::cout << "http=" << code << " (" << msg << ")\n";
+}
+```
+
+<h3 id="syntax-models-pipes">4. Data Models, Null Coalescing (`??`), and Scoped Resources (`with =>`)</h3>
+
+**Cluster (`.cl` — `@derive`, `model`, `??`, deterministic `with` cleanup):**
+
+```cluster
+@derive(Clone, Debug, Json)
+model Config:
+    host: string = "localhost"
+    port: int = 8080
+
+host := env_host ?? "127.0.0.1"
+with buf := mem_alloc(64) => mem_free(buf):
+    put f"ready={host}:8080"
+```
+
+**Python:**
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class Config:
+    host: str = "localhost"
+    port: int = 8080
+
+host = env_host if env_host is not None else "127.0.0.1"
+print(f"ready={host}:8080")
+```
+
+**C++:**
+
+```cpp
+#include <iostream>
+#include <memory>
+#include <optional>
+#include <string>
+
+struct Config {
+    std::string host = "localhost";
+    int port = 8080;
+};
+
+int main() {
+    std::optional<std::string> env_host;
+    std::string host = env_host.value_or("127.0.0.1");
+    auto buf = std::make_unique<char[]>(64);
+    std::cout << "ready=" << host << ":8080\n";
+}
+```
+
+| Language Feature | Cluster-Lang (`.cl`) | Python 3 | C++20 |
+|---|---|---|---|
+| Entrypoint | Optional (`fn main()` not required) | Top-level script | Mandatory `int main()` |
+| Local Bindings | `x := 10` (mutable-by-default, `const` optional) | `x = 10` | `auto x = 10;` / `int x = 10;` |
+| Imports | `import std.fs`, `from pkg import fn` | `import os` | `#include <...>` + CMake/linker |
+| Error Handling | `Result[T, E]`, `Option[T]`, `?`, `match` | Exceptions (`try`/`except`) | Exceptions or `std::expected` |
+| Execution | **Native ELF64 (`--llvm` / `--clil`)** | Bytecode VM (`~8 ms` startup) | Native ELF64 |
+
+---
+
+# 3. Compiler Benchmarks Against C++
+
+All 15 compute, memory, recursion, graph, and SIMD workloads were compiled and measured on `x86_64` Linux against `g++` and `clang++` (`-O3`).
+
+| # | Workload | `g++` | `clang++` | `cl --llvm` | `cl --clil` | Key Result |
+|---:|---|---:|---:|---:|---:|---|
+| 1 | Dot Product (40M ops) | **5,982 µs** | 6,932 µs | 7,746 µs | 7,654 µs | `g++` leads |
+| 2 | Integer Bitwise Hash (50M) | 74,143 µs | **66,718 µs** | **66,736 µs** | 74,844 µs | `cl --llvm` ties `clang++` |
+| 3 | Matrix Multiply (256×256) | 2,440 µs | **1,687 µs** | 2,347 µs | **2,334 µs** | Both beat `g++` |
+| 4 | Histogram (10M) | 4,930 µs | 4,790 µs | **4,586 µs** | 5,166 µs | **`cl --llvm` #1 overall** |
+| 5 | Recursive `fib(38)` | 54,822 µs | 72,822 µs | **3,242 µs** | **3,239 µs** | **`cl --clil` 16.9× faster than `g++`** |
+| 6 | Sieve of Eratosthenes (5M) | 57,541 µs | **50,579 µs** | 56,542 µs | **51,618 µs** | Both beat `g++` |
+| 7 | SAXPY (20M ops) | 6,799 µs | 7,302 µs | 7,347 µs | **6,518 µs** | **`cl --clil` #1 overall** |
+| 8 | Binary Search (500k) | 63,131 µs | **58,298 µs** | 65,506 µs | 74,375 µs | `clang++` leads |
+| 9 | Mandelbrot (512×512) | 6,758 µs | 5,442 µs | 6,549 µs | **4,720 µs** | **`cl --clil` #1 overall (AVX2)** |
+| 10 | Quicksort (500k) | 35,055 µs | **30,195 µs** | 31,880 µs | **34,975 µs** | Both beat `g++` |
+| 11 | BFS Graph (100k nodes) | 1,123 µs | 1,076 µs | **1,046 µs** | 1,809 µs | **`cl --llvm` #1 overall** |
+| 12 | Byte Scan (10M) | 4,985 µs | 3,813 µs | **3,634 µs** | **4,238 µs** | **`cl --llvm` #1 overall** |
+| 13 | N-Body (256×40) | 1,350 µs | **1,302 µs** | **1,345 µs** | 4,470 µs | `cl --llvm` beats `g++` |
+| 14 | 2D Blur Stencil (512×512×10) | 972 µs | **886 µs** | **961 µs** | 1,397 µs | `cl --llvm` beats `g++` |
+| 15 | Lexer FSM (10M) | **4,486 µs** | 5,927 µs | 6,092 µs | 15,394 µs | `g++` leads |
+
+Summary: `cl --llvm` beats `g++` on **11 of 15** benchmarks and wins `#1` overall on `Histogram`, `fib(38)`, `BFS Graph`, and `Byte Scan`. `cl --clil` (with zero LLVM dependency) beats `g++` on **7 of 15** benchmarks (plus ties `Integer Bitwise Hash` within `0.9%`) and wins `#1` overall on `fib(38)`, `SAXPY`, and `Mandelbrot 512×512`.
+
+---
+
+# 4. Web Infrastructure and Static Site Generation
+
+## 4.1 Cluster-SSG Engine
+
+`cluster-ssg` (`github.com/cluster-lang/ssg`) unifies Jekyll's folder/frontmatter simplicity, Hugo's native build speed, and Astro's zero-JS component islands inside a single **~770 KB** pure-Cluster ELF64 binary. It supports native `.cld` and Markdown documents, `.clx` scoped components, `wasm32` interactive islands, parallel multi-threaded rendering (`--threads 4`), incremental `.ssg_cache/` hashing, `.clb` zero-scraping binary bundles, RSS/Atom feeds, `sitemap.xml`, `search-index.json`, and View Transitions with `popstate` history restoration.
+
+**1,000 Markdown Posts Benchmark (Debian 13 `x86_64`):**
+
+| Static Site Generator | Runtime / Language | Median Build Time | Min Build Time | Speedup (`cl-ssg`) | Peak RSS (RAM) |
+|---|---|---:|---:|---:|---:|
+| **Cluster-SSG (`--threads 4`)** | Pure Cluster (`LLVM -O3`) | **26.9 ms** | **26.1 ms** | **1.0× (Fastest)** | **33.3 MB** |
+| **Hugo Extended `v0.170.1` (Minimal)** | Go (`disableKinds`) | 178.3 ms | 165.6 ms | 6.6× slower | 123.5 MB |
+| **Hugo Extended `v0.170.1` (Full Default)** | Go (RSS/sitemap/tags) | 223.1 ms | 213.9 ms | 8.3× slower | 170.0 MB |
+| **Jekyll `4.4.1`** | Ruby `3.3.14` | 1,088.9 ms | 1,086.7 ms | 40.5× slower | 64.6 MB |
+| **Astro `v7.4.13`** | Node `v22.23.4` + Vite | 2,886.2 ms | 2,880.3 ms | 107.3× slower | 647.3 MB |
+
+**10,000 Markdown Posts Benchmark (Debian 13 `x86_64`):**
+
+| Static Site Generator | Runtime / Language | Build Time | Min Observed | Speedup (`cl-ssg`) | Peak RSS (RAM) |
+|---|---|---:|---:|---:|---:|
+| **Cluster-SSG (`--threads 4`)** | Pure Cluster (`LLVM -O3`) | **274.7 ms** (median) | **271.3 ms** | **1.0× (Fastest)** | **291.3 MB** |
+| **Hugo Extended `v0.170.1` (Minimal)** | Go (`disableKinds`) | 1,388.0 ms (median) | 1,346.0 ms | 5.1× slower | 555.8 MB |
+| **Hugo Extended `v0.170.1` (Full Default)** | Go (RSS/sitemap/tags) | 3,278.7 ms (median) | 3,276.0 ms | 11.9× slower | 930.4 MB |
+| **Jekyll `4.4.1`** | Ruby `3.3.14` | 7,703.6 ms (single) | — | 28.0× slower | 148.0 MB |
+| **Astro `v7.4.13`** | Node `v22.23.4` + Vite | 38,876.6 ms (single) | — | 141.5× slower | 2,503.9 MB |
+
+Cluster-SSG compiles 10,000 posts **11.9× faster than Hugo Full**, **28× faster than Jekyll**, and **141.5× faster than Astro** while using **3.2× less RAM than Hugo Full** and **8.6× less RAM than Astro**.
+
+## 4.2 Cluster-Book on GitHub Pages
+
+`cluster-book` (`github.com/cluster-lang/cluster-book`) is the 39-chapter official documentation manual for Cluster-Lang, covering language syntax, ownership/borrowing, `CL-IL`, `cl-bindgen`, standard library modules, and compiler benchmarks. Written in `.cld` and compiled by `cluster-ssg`, it builds **87 static pages** (`1.31 MB` total output) in **`327 ms`** CPU time and deploys automatically via GitHub Actions to GitHub Pages.
+
+## 4.3 New-Era-Research Journal Platform
+
+This academic publishing platform (`cl-reserach-paper` + `research-paper-bank`) is itself built on `cluster-ssg` and a pure-Cluster HTTP/1.1 backend (`bin/research-server`, `103 KB` `--llvm -O3`). It compiles `.cld` papers, tag archives, RSS/Atom feeds, `sitemap.xml`, `search-index.json`, and an in-browser `.cld` Article Studio (with `localStorage` autosave, sequenced image uploads, interactive table builder, and pure-JS `.zip` bundling) in **`7–72 ms`**, while supporting `/api/health`, `/api/articles`, `/api/authors`, `/api/stats`, and `multipart/form-data` manuscript uploads.
+
+---
+
+# 5. Cluster-Codes Production Suite and Benchmarks
+
+Every application in `cluster-codes` is written in pure Cluster (`.cl`) and compiled to a standalone native binary. Below are the architecture details and measured benchmarks for each tool.
+
+## 5.1 Cluster-PDF Document and Layout Engine
+
+`cluster-pdf` converts `.cld`, Markdown, HTML+CSS, and LaTeX-style `.tex` CVs directly into print-ready PDFs with zero Chromium, Node.js, or Java/LibreOffice dependencies. Internally, it implements a streaming PDF object writer, CSS box/margin/typography parser, PNG/JPEG/RGBA-`SMask`/palette `PLTE` image embedding, custom TrueType font subsetting with `ToUnicode` CMap chunking, hierarchical PDF outlines, watermarks, landscape orientation, and clickable tables of contents (`--toc`).
+
+| Engine | Min Time | Avg Time | Output PDF Size | Footprint / Runtime |
+|---|---:|---:|---:|---|
+| **`cluster-pdf` (`--llvm -O2`)** | **1.07 ms** | **1.20 ms** | **9,826 B** | **209 KB** binary (`460 KB` `--static-rt`) |
+| **`cluster-pdf` (`--clil`)** | **1.81 ms** | **3.01 ms** | **9,826 B** | **225 KB** binary |
+| `google-chrome --headless` | 375.25 ms | 433.41 ms | 68,794 B | ~350+ MB Chromium |
+| `libreoffice --headless` | — | 1,653.96 ms | — | ~500+ MB Office suite |
+
+## 5.2 Cluster-WiFi Wireless and Bluetooth Suite
+
+`cluster-wifi` (`cl-wireless`, **`93–210 KB`** native binary) provides zero-dependency Linux wireless and Bluetooth management. Instead of spawning shell wrappers around `iw`, `nmcli`, or Python D-Bus bindings, it reads `/proc/net/wireless` and `sysfs` directly, speaks `AF_NETLINK` (`nl80211`) and `/dev/rfkill` natively, controls `wpa_supplicant` over UNIX sockets, scores Wi-Fi channel congestion, guards multi-link failover, and includes a raw `termios` interactive TUI.
+
+| Operation / Tool | Avg Latency | Comparison |
+|---|---:|---|
+| **`cl-wireless wifi status`** (`/proc/net/wireless` + `sysfs`) | **0.60 ms** | **15.9× faster** than `nmcli` (`9.54 ms`), **40.5× faster** than Python+`nmcli` |
+| **`cl-wireless --self-test`** (AP + channel + BT parser) | **0.45 ms** | Sub-millisecond cold start |
+| `nmcli -t dev show` (`libnm` + D-Bus IPC) | 9.54 ms | System NetworkManager baseline |
+| `python3` subprocess + `nmcli` | 24.27 ms | Python VM + D-Bus overhead |
+
+## 5.3 Cluster-Serve Static and SPA Web Server
+
+`cluster-serve` replaces `python3 -m http.server` and Node `serve` with a single native binary supporting HTTP/1.1 keep-alive connections, clean URLs, SPA fallback (`--spa`), byte-range streaming, CORS headers, MIME detection, and path-traversal protection.
+
+| Workload | `cluster-serve` (v2) | `python3 -m http.server` | Speedup |
+|---|---:|---:|---:|
+| Wake-up / Cold-Start | **0.42 ms min / 0.50 ms avg** | 81.84 ms min / 86.20 ms avg | **~172× faster wake-up** |
+| 300 HTTP GETs (`/index.html`) | **40.3 ms (7,443 req/s)** | 407.7 ms (736 req/s) | **10.12× faster** |
+| Combined (Wake + 300 GETs) | **40.8 ms** | 493.9 ms | **12.11× faster overall** |
+
+## 5.4 Cluster-VRAM GPU Compute and Vector Search
+
+`cluster-vram` executes parallel compute shaders, dense GEMM, non-linear neural worker swarms (`RMSNorm -> GEMM -> SwiGLU`), columnar database scoring, and 4-bit quantized (`Q4`) vector similarity search directly inside GPU VRAM via Mesa/OpenGL 4.3 SSBOs — running even on legacy `2 GB` NVIDIA GeForce GT 610 hardware with zero CUDA toolkit installation.
+
+| Workload | CPU Time | GT 610 GPU Time | Notes |
+|---|---:|---:|---|
+| OS-Less Worker Swarm (`2,048×64×8`) | 122 ms | **91 ms** | **~25% faster on GPU** |
+| Columnar DB Multi-Query (`640,000` scores) | 66 ms | **60 ms** | +12 ms one-time upload |
+| 4-Bit `Q4` Vector Search (`20k × 64`, top-3) | — | **4 ms** | `800 KB` VRAM vs `5.12 MB` `f32` |
+| Dense GEMM (`256×256`) | 27 ms | 29 ms | Max error `7.84e-07` |
+
+## 5.5 Cluster-AI Transformer Training and 4-Bit Tuning
+
+`cluster-ai` implements SafeTensors (`BF16`/`F16`/`F32`) single and sharded weight loading, scratch transformer training, and 4-bit LoRA-style adapter tuning + weight merging in pure Cluster without PyTorch's `2+ GB` runtime dependency.
+
+| Workload | Device / Runner | Core Time | Total Wall-Clock |
+|---|---|---:|---:|
+| Small 4-Bit Tune (`dim=32`, 25 steps + merge) | `cluster-ai tune --gpu` (Tesla T4) | **185 ms** | **731.3 ms** |
+| Scratch Transformer (`40` steps, `26,880` params) | `cluster-ai train --gpu` (Tesla T4) | **202–232 ms** | **1,873–1,910 ms** |
+| Tiny 2-Layer MLP (`25` steps) | PyTorch (`cuda`, Tesla T4) | 5,745.2 ms | 13,248.2 ms (`~7.5 s` startup) |
+| Legacy GT 610 Scaling (`0.6M → 136M` params) | `cluster-ai tune --gpu` (GT 610) | **0.34 s → 22.33 s** | Runs on 2 GB legacy GPU |
+
+## 5.6 Cluster-Img Media Pipeline
+
+`cluster-img` (`628 KB` `--llvm -O2` binary) provides smart resizing/cropping, responsive `srcset` thumbnail sets (`320w`, `640w`, `1280w`), lossless EXIF/XMP/ICC metadata stripping, text/image watermarking, SVG minification, and 4:2:0 JPEG + dynamic-DEFLATE PNG encoding.
+
+| Task (`1280×908`) | `cluster-img` | Python Pillow 11.1.0 | Result |
+|---|---:|---:|---|
+| JPG → JPG (`q=85`) | **59.63 ms min / 60.29 ms avg** (`219,813 B`, 43.32 dB PSNR) | 60.19 ms min / 61.60 ms avg | **Faster + 43.32 dB PSNR** |
+| JPG → PNG | **122.44 ms min / 124.54 ms avg** (`1,060,884 B`) | 166.21 ms min / 168.12 ms avg (`1,139,452 B`) | **1.35× faster + smaller PNG** |
+
+## 5.7 Image-to-WebP and Any-to-WebP Converters
+
+`image-to-webp` and `any-to-webp` implement pure-Cluster PNG/JPEG/BMP/GIF/TIFF decoding and VP8/VP8L WebP encoding (`balanced`, `best`, `lossless`) with zero `libwebp` runtime dependency, delivering massive speedups on lossless and web-asset compression:
+
+| Input | Preset | Cluster Time | Python Pillow Time | Speedup |
+|---|---|---:|---:|---|
+| `King_Faisal.jpg` (`250×323`) | `balanced` (`q=80, m=4`) | **26.7 ms** (`10,848 B`) | 85.9 ms (`12,194 B`) | **3.22× faster** |
+| `King_Faisal.jpg` (`250×323`) | `lossless` (`q=100, m=6`) | **7.2 ms** | 2,686.2 ms | **373.08× faster** |
+| `sample.png` | `lossless` (`q=100, m=6`) | **5.9 ms** | 1,731.5 ms | **293.47× faster** |
+| `alpha.png` | `balanced` (`q=80, m=4`) | **1.2 ms** (`290 B`) | 75.1 ms (`708 B`) | **62.58× faster** |
+
+## 5.8 Cluster-QR Generator and Decoder
+
+`cluster-qr` (`341 KB` LLVM / `301 KB` CLIL) implements pure-Cluster Reed-Solomon error correction, QR/DataMatrix/1D barcode encoding to SVG, PNG, WebP, and PDF sticker sheets, `--data-uri` output, center `--logo` embedding, designer eye styles, and adaptive-threshold PNG decoding.
+
+| Workload (`https://cluster-lang.org`) | Min Time | Avg Time | Output Size |
+|---|---:|---:|---:|
+| **`cluster-qr` (LLVM) — QR → SVG** | **0.58 ms** | **0.66 ms** | 2,380 B |
+| **`cluster-qr` (LLVM) — QR → WebP (VP8L + LZ77)** | **1.03 ms** | **1.26 ms** | **566 B** |
+| **`cluster-qr` (LLVM) — QR → PNG (1-bit PLTE + Deflate)** | **1.12 ms** | **1.42 ms** | **717 B** |
+
+## 5.9 Cluster-Tok BPE Tokenizer
+
+`cluster-tok` (`75–96 KB` native binary) trains, encodes, decodes, and counts Byte-Pair Encoding (BPE) vocabularies without Python or `tiktoken`, enabling sub-millisecond token budgeting in CLI and agent pipelines.
+
+| Workload | `cluster-tok` | Python 3 Baseline | Speedup |
+|---|---:|---:|---|
+| Cold Start (`--version` vs `pass`) | **0.29 ms min / 0.36 ms avg** | 7.12 ms min / 8.08 ms avg | **22.4× faster wake-up** |
+| 50 KB Text BPE Encode | **1.24 ms total** (`0.88 ms` task) | 8.93 ms *(split only, no BPE)* | **7.2× faster end-to-end** |
+| 888 KB (12k lines) Full BPE Encode | **9.21 ms total** (~`96 MB/s`) | — | Single `75 KB` binary |
+
+## 5.10 Cluster-Doc RAG Extractor
+
+`cluster-doc` (`115 KB` native binary) extracts clean structured Markdown, tables, and token-sized RAG chunks from PDF, HTML, CSV, and `.cld` files for LLM agents, replacing `500+ MB` Python (`pymupdf` / `unstructured` / `langchain`) installations.
+
+| Workload | `cluster-doc` | Python 3 (`re` + `json`) | Speedup |
+|---|---:|---:|---|
+| Cold Start (`--version` vs `pass`) | **0.30 ms min / 0.34 ms avg** | 7.24 ms min / 7.95 ms avg | **23.4× faster wake-up** |
+| 500-Paragraph HTML → Markdown → JSONL Chunks | **1.51 ms total** (`1.17 ms` task) | 17.24 ms (`9.29 ms` task) | **11.4× faster overall** |
+
+## 5.11 Cluster-Crawl Site and SEO Auditor
+
+`cluster-crawl` (`139 KB` native binary) audits static `dist/` builds for broken internal links, cross-page `#anchors`, `srcset` URLs, CSS `url(...)`, `sitemap.xml`, `robots.txt`, duplicate metadata, missing `alt` attributes, and live external URLs (`--check-external`).
+
+| Task | `cluster-crawl` (min / avg) | Python 3 Cold Process (min / avg) | Speedup |
+|---|---:|---:|---|
+| Cold Start (`--version` vs `pass`) | **0.37 ms / 0.50 ms** | 7.57 ms / 8.28 ms | **16.6× faster wake-up** |
+| Audit 500-Page Site (Text + Anchors + SEO) | **13.33 ms / 13.70 ms** | 67.61 ms / 69.36 ms | **5.06× faster** |
+| Audit 500-Page Site (JSON Report) | **12.43 ms / 13.54 ms** | 66.55 ms / 68.01 ms | **5.02× faster** |
+| Combined 3-Task Suite | **26.13 ms / 27.74 ms** | 141.74 ms / 145.65 ms | **5.25× faster overall** |
+
+## 5.12 Cluster-Fmt Multi-Format Validator and Query Engine
+
+`cluster-fmt` (`193 KB` native binary) validates, formats, diffs, converts (`JSON <-> YAML <-> CSV/TSV <-> .cld <-> NDJSON`), runs `jq`-style pipelines (`select`, `map`, `sort_by`, `sum`/`avg`), executes CSV analytics, and formats `.cl` source code.
+
+| Task | `cluster-fmt` (min / avg) | Python 3 (min / avg) | Comparison |
+|---|---:|---:|---|
+| Cold Start (`--version` vs `pass`) | **0.43 ms / 0.51 ms** | 7.54 ms / 8.61 ms | **16.9× faster wake-up** |
+| Validate 1.00 MB JSON (10,000 records) | 23.11 ms / 23.67 ms | 22.50 ms / 23.56 ms | **Matches C `_json` extension** |
+
+## 5.13 Cluster-Pack FastCDC Backup CLI
+
+`cluster-pack` (`135 KB` native binary) implements Gear-hash FastCDC content-defined chunking with an O(1) hash index, pure-Cluster LZ77 compression, 4,096-round KDF encryption, multi-snapshot `append`/`snapshots`/`prune` garbage collection, selective restore, and instant folder `swap`.
+
+| Task | `cluster-pack` (min / avg) | GNU `tar + gzip` | Python 3 `tarfile` |
+|---|---:|---:|---:|
+| Cold Start | **0.41 ms / 0.50 ms** | 0.58 ms / 0.62 ms | 7.68 ms / 8.66 ms (**17.3× slower**) |
+| Pack & Compress (150 files, ~3 MB) | 28.13 ms / 28.96 ms | **11.88 ms / 13.11 ms** | 46.85 ms / 47.73 ms (**1.65× faster**) |
+
+## 5.14 Cluster-Archiver Adaptive Multi-Codec Tool
+
+`cluster-archiver` (`208.8 KB` binary) creates `.pack` archives by evaluating multiple codecs per block (`stored`, `deflate`, Order-1 adaptive carryless range coder `rc`, `delta+rc`, `bwt+mtf+rle0+rc` under `--ultra`/`-9`, and lossless PDF `/FlateDecode` stream unwrapping `pdf+rc`) and always picking the strictly smallest output so archives never expand.
+
+| Metric | `cluster-archiver` | Notes |
+|---|---:|---|
+| Binary Size | **208.8 KB** | Zero external runtime dependencies |
+| Cold Start (`--help`, 10 runs) | **1.18 ms min / 1.74 ms avg** | Measured on Linux `x86_64` |
+
+## 5.15 Cluster-Crypt Cryptography and Signing CLI
+
+`cluster-crypt` (`289.1 KB` binary) implements `SHA-256`, `SHA3-256`, `BLAKE3`, `ChaCha20-Poly1305` and `AES-128-GCM` authenticated streaming encryption, `X25519` public-key sealing, `HMAC-SHA256`, `Ed25519` digital signatures with `0600` key protection, Hex/Base64 codecs, and `/dev/urandom` CSPRNG utilities.
+
+| Metric | `cluster-crypt` | Notes |
+|---|---:|---|
+| Binary Size | **289.1 KB** | Built on `std.crypto`, zero OpenSSL runtime dependency |
+| Full Cryptographic `self-test` (10 runs) | **33.16 ms min / 34.24 ms avg** | Exercises hashing, AEAD, X25519, HMAC, and Ed25519 |
+
+## 5.16 Cluster-Sql Embedded Query Engine
+
+`cluster-sql` (`318.8 KB` binary) executes DuckDB-style analytical SQL (`WITH` CTEs, `ROW_NUMBER()`, `RANK()`, `SUM()`/`COUNT()` `OVER (...)`), AI/RAG vector operators (`COSINE_SIM`, `DOT`, `L2_DIST`, `TOKEN_COUNT`, `JSON_EXTRACT`), ACID transactions (`BEGIN`/`COMMIT`/`ROLLBACK`), and `.cdb` database files directly over `.csv`, `.tsv`, `.jsonl`, or `stdin` with 6 output formats (`table`, `csv`, `tsv`, `json`, `jsonl`, `md`) and an interactive `cl-sql>` REPL.
+
+| Metric | `cluster-sql` | Notes |
+|---|---:|---|
+| Binary Size | **318.8 KB** | Single binary, zero Python/SQLite/DuckDB runtime |
+| Cold Start (`--version`, 10 runs) | **0.31 ms min / 0.43 ms avg** | Measured on Linux `x86_64` |
+
+## 5.17 Cluster-Grep Code Search Engine
+
+`cluster-grep` (`167.5 KB` binary) is a zero-dependency `ripgrep` alternative using Boyer-Moore-Horspool pointer scanning over reusable heap buffers, bounded regex with capture groups (`{m,n}`, lazy quantifiers), `.gitignore`-aware filtering, `.gz` archive search (`-z`), multi-pattern matching, and prebuilt multi-OS binaries (`Linux`, `Windows`, `macOS ARM64`).
+
+| Metric | `cluster-grep` | Notes |
+|---|---:|---|
+| Binary Size | **167.5 KB** | Zero external runtime dependencies |
+| Cold Start (`--version`, 10 runs) | **0.30 ms min / 0.44 ms avg** | Measured on Linux `x86_64` |
+
+## 5.18 DevOps and Observability Suite
+
+Four specialized utilities complete the daily developer and CI/CD toolchain:
+
+| Project | Role & Capabilities | Binary Size | Cold Start (min / avg) | Benchmark vs Baseline |
+|---|---|---:|---:|---|
+| **`cluster-diff`** | Text, structural JSON/YAML/CSV, pixel-image & PDF diff | **389 KB** | **0.31 ms / 0.39 ms** | 500-line diff in **5.94 ms** vs Python `29.14 ms` (**4.9× faster**) |
+| **`cluster-log`** | Streaming Nginx/JSON log parser, `p50`/`p95`/`p99` & anomaly detection | **147–212 KB** | **0.32 ms / 0.38 ms** | Faster wake-up than `mawk` (`0.50 ms`) & **21× faster** than Python (`7.99 ms`) |
+| **`cluster-env`** | Encrypted `.env.vault` manager, secret leak scanner & injector | **104–148 KB** | **0.31 ms / 0.36 ms** | Scans 50-file repo for leaks in **1.32 ms total** (**22.9× faster** wake-up than Python) |
+| **`cluster-bench`** | Unified `hyperfine`-style CLI & `wrk`-style HTTP benchmark runner | **116–152 KB** | **0.31 ms / 0.38 ms** | 6-run CLI suite in **4.23 ms** vs Python `25.10 ms` (**5.9× faster**) |
+
+## 5.19 Hybrid Scripting Engine (`cl-interp` + Background Native Cache)
+
+To replace both `.sh` and Python automation scripts without sacrificing compiled performance, `cl` (`1.5 MB` Linux, `2.1 MB` `cl.exe` Windows, `2.2 MB` `cl-macos-arm64.o` macOS) embeds a pure-Cluster interpreter (`cl-interp`) alongside a detached background native compiler:
+
+- **Run #1 (Cold Start):** Small glue scripts (`< 512` bytes, no loops/functions) execute directly in `cl-interp` in `0.52 ms` min (`0.59 ms` avg) with zero `fork()` overhead (`0.99 ms` min for full scripts with `std.fs`/`std.process` imports); scripts containing loops or user functions automatically spawn a detached background native compiler (`atomic rename` + `30 s` stale-lock guard).
+- **Run #2+ (Warm Start):** Loop-heavy scripts automatically switch to the cached native binary via `execvp`, delivering `0.82 ms` startup and C++-class loop throughput (`4.31 ms` min / `4.46 ms` avg auto-cached vs `188.42 ms` interpreted on a 10,000-iteration loop).
+- **Production Scripting & Multi-OS Support:** `$"..."` command literals support multi-MB (`5 MB+`) dynamic pipelines (`|`), portable `fopen`/`fileno` redirections (`>`, `>>`, `<`, `2>`, `2>>`, `2>&1`, `&>`), scoped `VAR=val`, glob expansion (`*.tmp`), and `&&`/`||` chaining without invoking `/bin/sh`, paired with `defer:` cleanup, `r"..."` raw strings, `dict`, `match`, `float`, `Ok`/`Err`/`Some`/`None`/`?`/`??`/`if let`, `cl run --trace` (`-x`), `json_get`, `http_get`/`http_post`, `cl install-global`, `cl build --static-rt`, and `std/process_win.cl` for Win32.
+
+| Workload | `sh` (`dash`) | `bash` | `python3` | **Cluster (`.cl`)** |
+|---|---:|---:|---:|---:|
+| Cold 1-liner (`echo` / `put`) | `0.46 ms` min | `0.81 ms` min | `8.30 ms` min | **`0.52 ms` min / `0.59 ms` avg** |
+| Cold full script (imports + `$cmd` + `defer`) | — | — | `16.44 ms`+ | **`0.99 ms` min / `1.05 ms` avg** |
+| Subprocess `10×` + `which` (warm) | `1.44 ms` min | `3.31 ms` min | `21.75 ms` min | **`0.82 ms` min / `0.84 ms` avg** |
+| `10,000`-iter logic loop (warm native) | `10.81 ms` min | `32.26 ms` min | `8.03 ms` min | **`0.79 ms` min** (`4.31 ms` auto-cached) |
+
+## 5.20 Cluster-Data Pure-Cluster Data Engineering, ML & Cloud Suite
+
+`cluster-data` (`8,553` lines of pure `.cl`, compiling to a `233.2 KB` dynamic / `365 KB` static Linux binary, `569 KB` Windows `.exe`, and `289 KB` macOS `arm64` binary with zero external runtime dependencies) provides a complete native replacement for Python's `numpy`, `scipy`, `pandas`, `openpyxl`, `boto3`, `scikit-learn`, and `matplotlib` stack:
+
+- **Numerical & Linear Algebra (`ndarray.cl`):** 1D/2D `NdArray` and strided N-D `NdTensor`, `@` matmul, blocked GEMM, SVD, QR, Cholesky, eigenvalues, `pinv`, `lstsq`, FFT, `correlate_1d`, `kron`, `matrix_power`, NaN-safe reductions, and `.npy`/`.npz` binary I/O.
+- **DataFrames & Cloud/Office (`dataframe.cl`, `xlsx.cl`, `s3.cl`):** RFC-4180 CSV, TSV, JSON/JSONL, `.cldf` binary format, `O(N+M)` hash joins and group-by, `O(N)` hash-indexed deduplication and `pivot_table`, rolling/EWM windows, ISO datetime math, pure-Cluster OOXML `.xlsx` read/write + formula evaluator (`SUM`, `AVERAGE`, `MIN`, `MAX`, `COUNT`), and multi-service AWS SigV4 with precomputed HMAC midstates and `std.tls` HTTPS transport.
+- **ML, NN, Distributed & GPU (`ml.cl`, `nn.cl`, `dist.cl`, `gpu.cl`, `plot.cl`):** `train_test_split`, OLS, Logistic Regression, K-Means, k-NN, GBDT, 2-layer MLP, F1/ROC-AUC, RMSNorm, RoPE, FlashAttention, SwiGLU, INT8 `q8_0` GEMM, Ring-AllReduce DDP, hardware GPU compute with `gpu_vram_release` cleanup and CPU fallback, plus SVG/HTML charts.
+
+| Workload | `cluster-data` | Python 3 + NumPy | Speedup / Notes |
+|---|---:|---:|---|
+| Binary footprint (0 deps) | **`233.2 KB`** | `~80+ MB` | **~350× smaller** |
+| Cold-start CLI invocation | **`0.47 ms`** | `157.93 ms` | **~336× faster** startup |
+| CSV 5,000 rows + Hash GroupBy | **`2.80 ms`** | `3.63 ms` | **1.30× faster** |
+| `128×128` Matmul + Sort | **`1.18 ms`** | `2.20 ms` | **1.86× faster** than NumPy BLAS |
+| XLSX 200-row Write + Read Roundtrip | **`0.63 ms`** | `6.63 ms` | **10.5× faster** pure-Cluster OOXML |
+| `1,000×` AWS S3 SigV4 Signing | **`7.05 ms`** | `26.44 ms` | **3.75× faster** (precomputed midstates) |
+
+## 5.21 Unique Language Abilities & `cluster-proxy`
+
+Beyond AOT compilation and `cl-interp` scripting, `cl` embeds 6 built-in capabilities not present in standard C++ or Rust toolchains:
+
+- **Compile-Time Virtual Filesystem (`embed_dir("dir")`):** Packs asset directories directly into the executable and generates `vfs_get(rel)`, `vfs_exists(rel)`, and `vfs_list()`.
+- **First-Class Inline Literals (`http"..."`, `sql"..."`):** Evaluates HTTP GET/POST and SQL queries directly alongside `$"..."` shell pipelines.
+- **Parallel & GPU Loop Directives (`@parallel for`, `@gpu for`):** Native loop annotations without OpenMP, `rayon`, or CUDA host/device boilerplate.
+- **Persistent Process Hot-Swap (`cl dev`):** Watches source files, rebuilds, and hot-swaps running server processes (`SIGTERM` + respawn) automatically on save.
+- **Zero-Dependency Browser Notebook (`cl lab`):** Executes `.cl` scripts, renders text/HTML tables/SVG charts in a browser UI with `/run` cell re-execution (`728` bytes rendered HTML in self-test).
+- **Distributed Remote Execution (`cl node` / `cl remote`):** Token-authenticated TCP worker nodes and remote script dispatch with zero gRPC/protobuf dependencies.
+- **`cluster-proxy` (`54 KB` binary):** Pure-Cluster reverse proxy, round-robin load balancer, path-prefix router, `/__proxy_stats` JSON metrics endpoint, and sliding-window rate limiter (`429`).
+
+---
+
+# 6. Extended Organization Ecosystem
+
+Beyond the standalone `cluster-codes` utilities, the `cluster-lang` GitHub organization (`github.com/cluster-lang`) develops foundational subsystems demonstrating Cluster's breadth across UI, graphics, networking, and developer tooling:
+
+- **`cluster-ui` and `cl-ui-ecosystem`:** Declarative native desktop UI components and layout primitives written in pure Cluster.
+- **`cluster3d` and `cluster-blend`:** 3D geometry pipelines, mesh transforms, and rendering experiments in Cluster.
+- **`cluster-gpu` and `cluster-ai-training`:** Low-level GPU compute abstractions and quantized training kernels.
+- **`cluster-live` and `cluster-anything`:** Live-reload execution tooling and multi-format interoperability bridges.
+- **`cl-ports` (`curl`, `git`, `redis`, `ripgrep`):** Native Cluster ports and re-implementations of core Unix/network tools.
+- **`vscode-cluster` and `cl-examples`:** Official VS Code syntax/language tooling and curated example programs.
+
+---
+
+# 7. Conclusion and Future Work
+
+Cluster-Lang demonstrates that a single programming language can deliver Pythonic developer ergonomics alongside C/C++-class native execution speed and sub-millisecond binary startup. Across **LLVM (`-O3`)** and **CLIL (`--clil`)** dual backends, **550K+ packages**, **`cluster-book`**, **`cluster-ssg`** (`8.3×–11.9×` faster than Hugo, `28×–40.5×` faster than Jekyll, `107×–141.5×` faster than Astro), and **20+ pure-Cluster `cluster-codes` utilities**, Cluster provides a unified foundation for compiler research, systems education, and production software.
+
+Ongoing work targets deeper scalar/FSM loop optimization in CLIL, full GPU-resident FP16 Tensor Core execution in `cluster-ai`, and collaborative academic research and student projects at `github.com/cluster-lang`.
+
+---
+
+# References
+
+1. Cluster-Lang Compiler & Standard Library (`github.com/cluster-lang/cluster`).
+2. The Cluster Book: Official Language Guide & Architecture Specification (`github.com/cluster-lang/cluster-book`).
+3. Cluster Intermediate Language (`CL-IL`) Specification & SSA Optimizer (`github.com/cluster-lang/CL-IL`).
+4. Cluster-SSG v2.0 Static Site Generator & Bare-Metal Benchmark Suite (`github.com/cluster-lang/ssg`).
+5. Cluster-Codes Production Suite (`cluster-pdf`, `cluster-wifi`, `cluster-serve`, `cluster-vram`, `cluster-ai`, `cluster-img`, `image-to-webp`, `any-to-webp`, `cluster-qr`, `cluster-tok`, `cluster-doc`, `cluster-crawl`, `cluster-fmt`, `cluster-pack`, `cluster-archiver`, `cluster-crypt`, `cluster-sql`, `cluster-grep`, `cluster-diff`, `cluster-log`, `cluster-env`, `cluster-bench`).

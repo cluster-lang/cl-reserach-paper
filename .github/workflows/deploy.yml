@@ -23,22 +23,6 @@ jobs:
       - name: Checkout site repository
         uses: actions/checkout@v4
 
-      - name: Checkout research-paper-bank articles
-        uses: actions/checkout@v4
-        with:
-          repository: cluster-lang/research-paper-bank
-          path: paper-bank
-          token: ${{ secrets.PAPER_BANK_PAT || github.token }}
-
-      - name: Link articles and images from research-paper-bank
-        run: |
-          rm -rf site/posts
-          cp -r paper-bank/articles site/posts
-          if [ -d paper-bank/images ]; then
-            mkdir -p site/static/images
-            cp -r paper-bank/images/. site/static/images/
-          fi
-
       - name: Build static site with Native Cluster-SSG
         run: |
           chmod +x bin/cluster-ssg
